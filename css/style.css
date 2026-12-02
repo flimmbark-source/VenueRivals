@@ -1299,6 +1299,58 @@ body {
     inset: 0;
 }
 
+/* Clickable overlay on the DANCE sign painted into the venue background.
+   Position/size are set from JS (positionDanceSignButton) to track the cover-scaled image. */
+.dance-sign-btn {
+    position: absolute;
+    z-index: 3;
+    padding: 0;
+    border: 1px solid rgba(220, 150, 255, 0.25);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.dance-sign-btn:hover,
+.dance-sign-btn:focus-visible {
+    outline: none;
+    border-color: rgba(235, 180, 255, 0.85);
+    background-color: rgba(200, 110, 255, 0.12);
+    box-shadow: 0 0 10px rgba(200, 110, 255, 0.7), inset 0 0 8px rgba(200, 110, 255, 0.45);
+}
+
+.dance-sign-btn:active {
+    background-color: rgba(200, 110, 255, 0.28);
+}
+
+.dance-sign-btn:disabled {
+    cursor: default;
+}
+
+.venue-scene.dance-party .dance-sign-btn {
+    border-color: rgba(255, 200, 255, 0.95);
+    animation: danceSignPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes danceSignPulse {
+    from { box-shadow: 0 0 6px rgba(200, 110, 255, 0.6), inset 0 0 6px rgba(200, 110, 255, 0.3); background-color: rgba(200, 110, 255, 0.08); }
+    to   { box-shadow: 0 0 18px rgba(255, 120, 220, 0.95), inset 0 0 12px rgba(120, 200, 255, 0.55); background-color: rgba(255, 120, 220, 0.2); }
+}
+
+/* Guests bop while a dance party is on */
+.venue-scene.dance-party .venue-actor:not(.exiting) .actor-body {
+    animation: actorDance 0.45s ease-in-out infinite alternate;
+}
+
+.venue-scene.dance-party .venue-actor:nth-child(2n) .actor-body { animation-delay: -0.15s; }
+.venue-scene.dance-party .venue-actor:nth-child(3n) .actor-body { animation-delay: -0.3s; }
+
+@keyframes actorDance {
+    from { transform: translate(-50%, -50%) rotate(-8deg); }
+    to   { transform: translate(-50%, -62%) rotate(8deg); }
+}
+
 .venue-actor {
     position: absolute;
     width: 24px;
@@ -3981,6 +4033,8 @@ body {
 /* === Reduced Motion / Performance === */
 @media (prefers-reduced-motion: reduce) {
     .dance-zone { animation: none; }
+    .venue-scene.dance-party .dance-sign-btn,
+    .venue-scene.dance-party .venue-actor .actor-body { animation: none; }
     .actor-puff { display: none; }
     .venue-actor.exiting::after { display: none; }
     .exit-stamp { display: none; }

@@ -111,6 +111,14 @@
     });
 
     const VENUE_BACKGROUND_IMAGE_SRC = 'css/public/Venue1.png';
+    // Landmarks painted into Venue1.png, in the image's own pixel space.
+    // The scene draws it with `background-size: cover`, so these are mapped through
+    // mapVenueImageRect() to land on the same spot at any scene size.
+    const VENUE_BG_SIZE = { width: 1024, height: 1536 };
+    const VENUE_BG_DANCE_SIGN = { x: 388, y: 524, width: 242, height: 64 };
+    const VENUE_BG_DANCE_FLOOR = { x: 262, y: 676, width: 476, height: 140 };
+    const DANCE_PARTY_MS = 6000;
+    const danceParty = { player: 0, rival: 0 }; // performance.now() timestamp the party ends at
     const ACTOR_BASE_STEP_MS = 50;
     const ACTOR_MAX_STEP_FPS = 30;
     const ACTOR_STEP_MS = 1000 / ACTOR_MAX_STEP_FPS;
@@ -1764,11 +1772,86 @@
         return getVenueGeometry(who)?.bounds || null;
     }
 
+    // Map a rect in background-image pixels to scene pixels, matching `center / cover`.
+    function mapVenueImageRect(bounds, rect) {
+        const scale = Math.max(bounds.width / VENUE_BG_SIZE.width, bounds.height / VENUE_BG_SIZE.height);
+        const offsetX = (bounds.width - VENUE_BG_SIZE.width * scale) / 2;
+        const offsetY = (bounds.height - VENUE_BG_SIZE.height * scale) / 2;
+        return {
+            x: offsetX + rect.x * scale,
+            y: offsetY + rect.y * scale,
+            width: rect.width * scale,
+            height: rect.height * scale,
+        };
+    }
+
+    // A random spot on the painted dance floor. Actor (x, y) sits ~16px above the sprite's feet.
+    function pickDanceFloorSpot(bounds) {
+        const floor = mapVenueImageRect(bounds, VENUE_BG_DANCE_FLOOR);
+        return {
+            behavior: 'dance',
+            x: floor.x + floor.width * (0.1 + Math.random() * 0.8),
+            y: floor.y + floor.height * (0.15 + Math.random() * 0.75) - 16,
+        };
+    }
+
+    function isDancePartyActive(who) {
+        return danceParty[who] > performance.now();
+    }
+
+    function positionDanceSignButton() {
+        const btn = document.getElementById('player-dance-sign');
+        const sceneEl = document.getElementById('player-scene');
+        if (!btn || !sceneEl || !sceneEl.clientWidth) return;
+        const rect = mapVenueImageRect({ width: sceneEl.clientWidth, height: sceneEl.clientHeight }, VENUE_BG_DANCE_SIGN);
+        btn.style.left = `${rect.x}px`;
+        btn.style.top = `${rect.y}px`;
+        btn.style.width = `${rect.width}px`;
+        btn.style.height = `${rect.height}px`;
+    }
+
+    function startDanceParty(who) {
+        if (isDancePartyActive(who)) return;
+        const bounds = getSceneBounds(who);
+        if (!bounds) return;
+        danceParty[who] = performance.now() + DANCE_PARTY_MS;
+        for (const actor of venueActors[who].values()) {
+            if (actor.state === 'exiting' || actor.isArrivingPlaceholder) continue;
+            const spot = pickDanceFloorSpot(bounds);
+            actor.targetX = spot.x;
+            actor.targetY = spot.y;
+            setActorBehavior(actor, 'dance');
+        }
+        const sceneEl = document.getElementById(`${who}-scene`);
+        const btn = document.getElementById(`${who}-dance-sign`);
+        sceneEl?.classList.add('dance-party');
+        if (btn) btn.disabled = true;
+        setTimeout(() => {
+            sceneEl?.classList.remove('dance-party');
+            if (btn) btn.disabled = false;
+        }, DANCE_PARTY_MS);
+        ensureActorLoop();
+    }
+
+    function setupDanceSignButton() {
+        const btn = document.getElementById('player-dance-sign');
+        const sceneEl = document.getElementById('player-scene');
+        if (!btn || !sceneEl) return;
+        btn.addEventListener('click', () => startDanceParty('player'));
+        positionDanceSignButton();
+        if (typeof ResizeObserver === 'function') {
+            new ResizeObserver(positionDanceSignButton).observe(sceneEl);
+        } else {
+            window.addEventListener('resize', positionDanceSignButton);
+        }
+    }
+
     function pickBehaviorTarget(who, sceneBounds = null) {
         const bounds = sceneBounds || getSceneBounds(who);
         if (!bounds) return { x: 120, y: 80, behavior: 'hang' };
+        if (isDancePartyActive(who)) return pickDanceFloorSpot(bounds);
         const choices = [
-            { behavior: 'dance', x: bounds.width * 0.34, y: bounds.height * 0.46 },
+            pickDanceFloorSpot(bounds),
             { behavior: 'drink', x: bounds.width * 0.78, y: bounds.height * 0.35 },
             { behavior: 'lounge', x: bounds.width * 0.24, y: bounds.height * 0.72 },
             { behavior: 'wander', x: bounds.width * (0.42 + Math.random() * 0.36), y: bounds.height * (0.56 + Math.random() * 0.28) },
@@ -2161,7 +2244,8 @@
                 }
 
                 // Spawn micro-VFX puffs occasionally when idle at target
-                if (actor.state !== 'exiting' && dist <= 1 && Math.random() < 0.008) {
+                const puffChance = actor.behavior === 'dance' && isDancePartyActive(who) ? 0.06 : 0.008;
+                if (actor.state !== 'exiting' && dist <= 1 && Math.random() < puffChance) {
                     spawnActorPuff(actor);
                 }
 
@@ -5926,6 +6010,7 @@
         initLoadout();
         setupEventListeners();
         setupVenueGeometryInvalidation();
+        setupDanceSignButton();
         applyPartyView(false);
         startAnimLoop();
     }
