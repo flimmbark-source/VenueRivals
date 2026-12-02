@@ -117,7 +117,10 @@
     const VENUE_BG_SIZE = { width: 1024, height: 1536 };
     const VENUE_BG_DANCE_SIGN = { x: 388, y: 524, width: 242, height: 64 };
     const VENUE_BG_DANCE_FLOOR = { x: 262, y: 676, width: 476, height: 140 };
-    const DANCE_PARTY_MS = 6000;
+    const VENUE_BG_DANCE_STAGE = { x: 236, y: 512, width: 552, height: 330 };
+    const DANCE_PARTY_MS = 8000;
+    const DANCE_CONFETTI_COLORS = ['#ff5cf0', '#7bf5ff', '#ffe066', '#9dff7b', '#c34cff', '#ff8a5c'];
+    const DANCE_NOTE_SYMBOLS = ['♪', '♫', '♬'];
     const danceParty = { player: 0, rival: 0 }; // performance.now() timestamp the party ends at
     const ACTOR_BASE_STEP_MS = 50;
     const ACTOR_MAX_STEP_FPS = 30;
@@ -1799,15 +1802,75 @@
         return danceParty[who] > performance.now();
     }
 
-    function positionDanceSignButton() {
-        const btn = document.getElementById('player-dance-sign');
+    function placeElementAtRect(el, rect) {
+        if (!el) return;
+        el.style.left = `${rect.x}px`;
+        el.style.top = `${rect.y}px`;
+        el.style.width = `${rect.width}px`;
+        el.style.height = `${rect.height}px`;
+    }
+
+    // Keep the sign button, floor lights and disco ball aligned with the cover-scaled art.
+    function positionDanceSceneElements() {
         const sceneEl = document.getElementById('player-scene');
-        if (!btn || !sceneEl || !sceneEl.clientWidth) return;
-        const rect = mapVenueImageRect({ width: sceneEl.clientWidth, height: sceneEl.clientHeight }, VENUE_BG_DANCE_SIGN);
-        btn.style.left = `${rect.x}px`;
-        btn.style.top = `${rect.y}px`;
-        btn.style.width = `${rect.width}px`;
-        btn.style.height = `${rect.height}px`;
+        if (!sceneEl || !sceneEl.clientWidth) return;
+        const bounds = { width: sceneEl.clientWidth, height: sceneEl.clientHeight };
+        const sign = mapVenueImageRect(bounds, VENUE_BG_DANCE_SIGN);
+        placeElementAtRect(document.getElementById('player-dance-sign'), sign);
+        placeElementAtRect(document.getElementById('player-dance-floor-fx'), mapVenueImageRect(bounds, VENUE_BG_DANCE_STAGE));
+        const fxLayer = document.getElementById('player-dance-fx');
+        if (fxLayer) {
+            const ballSize = Math.max(18, sign.height * 0.95);
+            fxLayer.style.setProperty('--ball-size', `${ballSize}px`);
+            fxLayer.style.setProperty('--ball-x', `${sign.x + sign.width / 2 - ballSize / 2}px`);
+            fxLayer.style.setProperty('--ball-y', `${Math.max(4, sign.y - ballSize - 8)}px`);
+            fxLayer.style.setProperty('--sign-cx', `${sign.x + sign.width / 2}px`);
+            fxLayer.style.setProperty('--sign-cy', `${sign.y + sign.height / 2}px`);
+            const floor = mapVenueImageRect(bounds, VENUE_BG_DANCE_FLOOR);
+            fxLayer.style.setProperty('--floor-cy', `${floor.y + floor.height / 2}px`);
+        }
+    }
+
+    function spawnDanceConfetti(fxLayer, originX, originY) {
+        const count = 42;
+        for (let i = 0; i < count; i++) {
+            const piece = document.createElement('span');
+            piece.className = 'dance-confetti';
+            const angle = (-Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 1.5;
+            const power = 50 + Math.random() * 90;
+            piece.style.left = `${originX}px`;
+            piece.style.top = `${originY}px`;
+            piece.style.setProperty('--dx', `${Math.cos(angle) * power}px`);
+            piece.style.setProperty('--dy', `${Math.sin(angle) * power}px`);
+            piece.style.setProperty('--fall', `${60 + Math.random() * 90}px`);
+            piece.style.setProperty('--spin', `${(Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540)}deg`);
+            piece.style.setProperty('--c', DANCE_CONFETTI_COLORS[i % DANCE_CONFETTI_COLORS.length]);
+            piece.style.animationDelay = `${Math.random() * 120}ms`;
+            if (i % 3 === 0) piece.classList.add('is-round');
+            fxLayer.appendChild(piece);
+            setTimeout(() => piece.remove(), 1900);
+        }
+    }
+
+    function spawnDanceNote(fxLayer, bounds) {
+        const floor = mapVenueImageRect(bounds, VENUE_BG_DANCE_FLOOR);
+        const note = document.createElement('span');
+        note.className = 'dance-note';
+        note.textContent = DANCE_NOTE_SYMBOLS[Math.floor(Math.random() * DANCE_NOTE_SYMBOLS.length)];
+        note.style.left = `${floor.x + floor.width * Math.random()}px`;
+        note.style.top = `${floor.y + floor.height * Math.random()}px`;
+        note.style.setProperty('--c', DANCE_CONFETTI_COLORS[Math.floor(Math.random() * DANCE_CONFETTI_COLORS.length)]);
+        note.style.setProperty('--drift', `${(Math.random() - 0.5) * 30}px`);
+        fxLayer.appendChild(note);
+        setTimeout(() => note.remove(), 1500);
+    }
+
+    function showDanceBanner(fxLayer) {
+        const banner = document.createElement('div');
+        banner.className = 'dance-banner';
+        banner.textContent = 'DANCE PARTY!';
+        fxLayer.appendChild(banner);
+        setTimeout(() => banner.remove(), 1900);
     }
 
     function startDanceParty(who) {
@@ -1822,13 +1885,45 @@
             actor.targetY = spot.y;
             setActorBehavior(actor, 'dance');
         }
+
         const sceneEl = document.getElementById(`${who}-scene`);
         const btn = document.getElementById(`${who}-dance-sign`);
-        sceneEl?.classList.add('dance-party');
-        if (btn) btn.disabled = true;
+        const label = btn?.querySelector('.dance-sign-label');
+        const fxLayer = document.getElementById(`${who}-dance-fx`);
+        positionDanceSceneElements();
+
+        if (sceneEl) {
+            sceneEl.style.setProperty('--party-ms', `${DANCE_PARTY_MS}ms`);
+            sceneEl.classList.add('dance-party');
+        }
+        if (btn) {
+            btn.disabled = true;
+            btn.setAttribute('aria-label', 'Dance party in progress');
+            btn.title = 'Dance party in progress';
+            btn.classList.remove('is-ready');
+        }
+        if (label) label.textContent = 'PARTY!';
+        try { navigator.vibrate?.([25, 40, 25]); } catch (_) { /* unsupported */ }
+
+        let noteTimer = null;
+        if (fxLayer && vfxEnabled) {
+            const sign = mapVenueImageRect(bounds, VENUE_BG_DANCE_SIGN);
+            spawnDanceConfetti(fxLayer, sign.x + sign.width / 2, sign.y + sign.height / 2);
+            showDanceBanner(fxLayer);
+            noteTimer = setInterval(() => spawnDanceNote(fxLayer, getSceneBounds(who) || bounds), 260);
+        }
+
         setTimeout(() => {
+            if (noteTimer) clearInterval(noteTimer);
             sceneEl?.classList.remove('dance-party');
-            if (btn) btn.disabled = false;
+            if (label) label.textContent = 'DANCE';
+            if (btn) {
+                btn.disabled = false;
+                btn.setAttribute('aria-label', 'Start a dance party');
+                btn.title = 'Start a dance party';
+                btn.classList.add('is-ready');
+                setTimeout(() => btn.classList.remove('is-ready'), 700);
+            }
         }, DANCE_PARTY_MS);
         ensureActorLoop();
     }
@@ -1838,11 +1933,11 @@
         const sceneEl = document.getElementById('player-scene');
         if (!btn || !sceneEl) return;
         btn.addEventListener('click', () => startDanceParty('player'));
-        positionDanceSignButton();
+        positionDanceSceneElements();
         if (typeof ResizeObserver === 'function') {
-            new ResizeObserver(positionDanceSignButton).observe(sceneEl);
+            new ResizeObserver(positionDanceSceneElements).observe(sceneEl);
         } else {
-            window.addEventListener('resize', positionDanceSignButton);
+            window.addEventListener('resize', positionDanceSceneElements);
         }
     }
 
