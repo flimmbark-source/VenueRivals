@@ -1299,43 +1299,357 @@ body {
     inset: 0;
 }
 
-/* Clickable overlay on the DANCE sign painted into the venue background.
-   Position/size are set from JS (positionDanceSignButton) to track the cover-scaled image. */
+/* === Dance sign button + dance party FX ===
+   The DANCE sign is painted into Venue1.png. The button draws its own neon sign on top of it
+   so it can look raised, press down and show a countdown. Position/size of the button,
+   floor lights and disco ball are set from JS (positionDanceSceneElements). */
 .dance-sign-btn {
     position: absolute;
     z-index: 3;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 0;
-    border: 1px solid rgba(220, 150, 255, 0.25);
-    border-radius: 6px;
-    background: transparent;
+    border: 2px solid #f2b8ff;
+    border-radius: 8px;
+    background:
+        radial-gradient(ellipse at 50% 40%, rgba(120, 40, 170, 0.55), transparent 75%),
+        linear-gradient(180deg, #2a0b42, #1a0630);
+    color: #ffe3ff;
     cursor: pointer;
-    transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    transform: translateY(-2px);
+    box-shadow:
+        0 3px 0 #4a1068,
+        0 0 10px rgba(214, 102, 255, 0.75),
+        0 0 22px rgba(170, 60, 255, 0.45),
+        inset 0 0 10px rgba(214, 102, 255, 0.45);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    animation: danceSignBreathe 2.4s ease-in-out infinite;
 }
 
-.dance-sign-btn:hover,
+.dance-sign-label {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    font-size: 54cqh;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    padding-left: 0.12em; /* balance trailing letter-spacing */
+    text-shadow:
+        0 0 3px #fff,
+        0 0 8px #ff7bf5,
+        0 0 16px #c34cff;
+    pointer-events: none;
+}
+
+.dance-sign-timer {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 9%;
+    height: 7%;
+    min-height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #ff5cf0, #ffe066, #7bf5ff);
+    box-shadow: 0 0 6px rgba(255, 140, 240, 0.9);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .dance-sign-btn:not(:disabled):hover {
+        transform: translateY(-3px);
+        filter: brightness(1.2);
+        box-shadow:
+            0 4px 0 #4a1068,
+            0 0 14px rgba(230, 130, 255, 0.95),
+            0 0 30px rgba(190, 80, 255, 0.65),
+            inset 0 0 14px rgba(230, 130, 255, 0.6);
+    }
+}
+
 .dance-sign-btn:focus-visible {
-    outline: none;
-    border-color: rgba(235, 180, 255, 0.85);
-    background-color: rgba(200, 110, 255, 0.12);
-    box-shadow: 0 0 10px rgba(200, 110, 255, 0.7), inset 0 0 8px rgba(200, 110, 255, 0.45);
+    outline: 2px solid #fff;
+    outline-offset: 3px;
 }
 
-.dance-sign-btn:active {
-    background-color: rgba(200, 110, 255, 0.28);
+.dance-sign-btn:not(:disabled):active {
+    transform: translateY(1px) scale(0.97);
+    filter: brightness(1.35);
+    box-shadow:
+        0 0 0 #4a1068,
+        0 0 18px rgba(255, 150, 255, 1),
+        inset 0 0 16px rgba(255, 150, 255, 0.8);
+    transition-duration: 0.03s;
 }
 
+/* While partying: pressed-in, colour-cycling, with a draining timer bar. */
 .dance-sign-btn:disabled {
     cursor: default;
+    transform: translateY(1px);
+    animation: danceSignParty 0.9s linear infinite;
 }
 
-.venue-scene.dance-party .dance-sign-btn {
-    border-color: rgba(255, 200, 255, 0.95);
-    animation: danceSignPulse 0.45s ease-in-out infinite alternate;
+.venue-scene.dance-party .dance-sign-timer {
+    animation: danceSignTimer var(--party-ms, 8000ms) linear forwards;
 }
 
-@keyframes danceSignPulse {
-    from { box-shadow: 0 0 6px rgba(200, 110, 255, 0.6), inset 0 0 6px rgba(200, 110, 255, 0.3); background-color: rgba(200, 110, 255, 0.08); }
-    to   { box-shadow: 0 0 18px rgba(255, 120, 220, 0.95), inset 0 0 12px rgba(120, 200, 255, 0.55); background-color: rgba(255, 120, 220, 0.2); }
+.venue-scene.dance-party .dance-sign-label {
+    animation: danceSignBeat 0.45s ease-in-out infinite alternate;
+}
+
+/* Brief pop when the button becomes available again. */
+.dance-sign-btn.is-ready {
+    animation: danceSignReady 0.6s ease-out;
+}
+
+@keyframes danceSignBreathe {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.18); }
+}
+
+@keyframes danceSignParty {
+    from { filter: hue-rotate(0deg) brightness(1.25); }
+    to   { filter: hue-rotate(360deg) brightness(1.25); }
+}
+
+@keyframes danceSignBeat {
+    from { transform: scale(1); }
+    to   { transform: scale(1.08); }
+}
+
+@keyframes danceSignTimer {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+
+@keyframes danceSignReady {
+    0%   { transform: translateY(-2px) scale(1); filter: brightness(1); }
+    35%  { transform: translateY(-4px) scale(1.08); filter: brightness(1.6); }
+    100% { transform: translateY(-2px) scale(1); filter: brightness(1); }
+}
+
+/* Coloured lights sweeping across the dance floor (sits under the guests). */
+.dance-floor-fx {
+    position: absolute;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    mix-blend-mode: screen;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 55%, #000 45%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 50% 55%, #000 45%, transparent 75%);
+    transition: opacity 0.5s ease;
+}
+
+.dance-floor-fx::before,
+.dance-floor-fx::after {
+    content: '';
+    position: absolute;
+    left: -50%;
+    top: -50%;
+    width: 200%;
+    height: 200%;
+}
+
+.dance-floor-fx::before {
+    background: repeating-conic-gradient(from 0deg at 50% 50%,
+        rgba(255, 70, 220, 0.75) 0deg 12deg, transparent 12deg 30deg,
+        rgba(80, 230, 255, 0.7) 30deg 42deg, transparent 42deg 60deg,
+        rgba(255, 220, 80, 0.65) 60deg 72deg, transparent 72deg 90deg);
+}
+
+.dance-floor-fx::after {
+    background:
+        radial-gradient(circle at 35% 45%, rgba(255, 90, 230, 0.8), transparent 12%),
+        radial-gradient(circle at 62% 58%, rgba(90, 240, 255, 0.8), transparent 12%),
+        radial-gradient(circle at 48% 70%, rgba(160, 255, 110, 0.7), transparent 11%);
+}
+
+.venue-scene.dance-party .dance-floor-fx {
+    opacity: 0.8;
+}
+
+.venue-scene.dance-party .dance-floor-fx::before {
+    animation: danceLightsSpin 3.2s linear infinite;
+}
+
+.venue-scene.dance-party .dance-floor-fx::after {
+    animation: danceSpotsDrift 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes danceLightsSpin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes danceSpotsDrift {
+    from { transform: translate(-8%, -4%) rotate(0deg); }
+    to   { transform: translate(8%, 5%) rotate(25deg); }
+}
+
+/* Overlay layer for the disco ball, confetti, notes and banner (above the guests). */
+.dance-fx-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.venue-scene.dance-party .dance-fx-layer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--sign-cx, 50%) var(--sign-cy, 40%), rgba(255, 210, 255, 0.55), transparent 60%);
+    animation: dancePartyFlash 0.6s ease-out forwards;
+}
+
+@keyframes dancePartyFlash {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+.disco-ball {
+    position: absolute;
+    left: var(--ball-x, 50%);
+    top: var(--ball-y, 20px);
+    width: var(--ball-size, 24px);
+    height: var(--ball-size, 24px);
+    border-radius: 50%;
+    background:
+        repeating-linear-gradient(90deg, rgba(20, 10, 40, 0.35) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(0deg, rgba(20, 10, 40, 0.35) 0 1px, transparent 1px 4px),
+        radial-gradient(circle at 35% 30%, #fff 0 8%, #e4e0ff 20%, #9a92d8 55%, #3b3466 100%);
+    background-size: 8px 8px, 8px 8px, 100% 100%;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+    transform: translateY(calc(-100% - var(--ball-y, 20px) - 4px));
+    transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.disco-ball::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    width: 1px;
+    height: 400px;
+    background: rgba(220, 210, 255, 0.6);
+}
+
+.disco-ball::after {
+    content: '\2726';
+    position: absolute;
+    right: -20%;
+    top: -15%;
+    font-size: calc(var(--ball-size, 24px) * 0.55);
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 6px #fff;
+    opacity: 0;
+}
+
+.venue-scene.dance-party .disco-ball {
+    transform: translateY(0);
+    animation: discoBallSpin 0.8s linear infinite, discoBallGlow 1.2s linear infinite;
+}
+
+.venue-scene.dance-party .disco-ball::after {
+    animation: discoBallGlint 0.9s ease-in-out infinite;
+}
+
+@keyframes discoBallSpin {
+    from { background-position: 0 0, 0 0, 0 0; }
+    to   { background-position: 8px 0, 8px 0, 0 0; }
+}
+
+@keyframes discoBallGlow {
+    0%   { box-shadow: 0 0 12px rgba(255, 90, 230, 0.9), 0 0 26px rgba(255, 90, 230, 0.5); }
+    33%  { box-shadow: 0 0 12px rgba(90, 240, 255, 0.9), 0 0 26px rgba(90, 240, 255, 0.5); }
+    66%  { box-shadow: 0 0 12px rgba(255, 220, 80, 0.9), 0 0 26px rgba(255, 220, 80, 0.5); }
+    100% { box-shadow: 0 0 12px rgba(255, 90, 230, 0.9), 0 0 26px rgba(255, 90, 230, 0.5); }
+}
+
+@keyframes discoBallGlint {
+    0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+    50%      { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+
+.dance-confetti {
+    position: absolute;
+    width: 5px;
+    height: 9px;
+    border-radius: 1px;
+    background: var(--c, #ff5cf0);
+    opacity: 0;
+    animation: danceConfettiBurst 1.6s cubic-bezier(0.15, 0.6, 0.35, 1) forwards;
+}
+
+.dance-confetti.is-round {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+
+@keyframes danceConfettiBurst {
+    0%   { opacity: 1; transform: translate(-50%, -50%) rotate(0deg) scale(0.5); }
+    35%  { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--spin) * 0.4)) scale(1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.25), calc(-50% + var(--dy) + var(--fall))) rotate(var(--spin)) scale(0.9); }
+}
+
+.dance-note {
+    position: absolute;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--c, #ff5cf0);
+    text-shadow: 0 0 6px var(--c, #ff5cf0), 0 1px 2px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    animation: danceNoteRise 1.4s ease-out forwards;
+}
+
+@keyframes danceNoteRise {
+    0%   { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+    20%  { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--drift, 0px)), -48px) scale(0.9) rotate(15deg); }
+}
+
+.dance-banner {
+    position: absolute;
+    left: 50%;
+    top: var(--floor-cy, 55%);
+    font-family: 'Poppins', sans-serif;
+    font-weight: 800;
+    font-style: italic;
+    font-size: clamp(20px, 7vw, 34px);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #ff5cf0, #ffe066, #7bf5ff, #ff5cf0);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 6px rgba(255, 92, 240, 0.8)) drop-shadow(0 2px 0 rgba(40, 0, 60, 0.9));
+    opacity: 0;
+    animation:
+        danceBannerPop 1.8s cubic-bezier(0.2, 1.4, 0.4, 1) forwards,
+        danceBannerShine 0.8s linear infinite;
+}
+
+@keyframes danceBannerPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-8deg); }
+    18%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(-4deg); }
+    30%  { transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+    75%  { opacity: 1; transform: translate(-50%, -50%) scale(1.04) rotate(-3deg); }
+    100% { opacity: 0; transform: translate(-50%, -70%) scale(1.1) rotate(-3deg); }
+}
+
+@keyframes danceBannerShine {
+    to { background-position: -200% 0; }
 }
 
 /* Guests bop while a dance party is on */
@@ -1347,8 +1661,8 @@ body {
 .venue-scene.dance-party .venue-actor:nth-child(3n) .actor-body { animation-delay: -0.3s; }
 
 @keyframes actorDance {
-    from { transform: translate(-50%, -50%) rotate(-8deg); }
-    to   { transform: translate(-50%, -62%) rotate(8deg); }
+    from { transform: translate(-50%, -50%) rotate(-10deg); }
+    to   { transform: translate(-50%, -66%) rotate(10deg); }
 }
 
 .venue-actor {
@@ -4033,8 +4347,16 @@ body {
 /* === Reduced Motion / Performance === */
 @media (prefers-reduced-motion: reduce) {
     .dance-zone { animation: none; }
-    .venue-scene.dance-party .dance-sign-btn,
+    .dance-sign-btn,
+    .dance-sign-btn:disabled,
+    .venue-scene.dance-party .dance-sign-label,
+    .venue-scene.dance-party .dance-floor-fx::before,
+    .venue-scene.dance-party .dance-floor-fx::after,
+    .venue-scene.dance-party .dance-fx-layer::after,
+    .venue-scene.dance-party .disco-ball,
+    .venue-scene.dance-party .disco-ball::after,
     .venue-scene.dance-party .venue-actor .actor-body { animation: none; }
+    .disco-ball { transition: none; }
     .actor-puff { display: none; }
     .venue-actor.exiting::after { display: none; }
     .exit-stamp { display: none; }
